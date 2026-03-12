@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pallet calculator</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f1f5f9;margin:0;padding:20px}
+.container{max-width:1100px;margin:auto}
+h1{margin-bottom:10px}
+.card{background:white;border-radius:14px;border:1px solid #ddd;padding:16px;margin-bottom:16px}
+.grid{display:grid;gap:14px}
+.grid4{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+label{font-size:14px;color:#555}
+input,select{width:100%;padding:10px;border-radius:8px;border:1px solid #ccc;background:#e0f2fe;font-size:14px}
+button{padding:12px;border-radius:10px;border:none;background:#fecaca;color:#7f1d1d;font-weight:bold;cursor:pointer}
+button:hover{background:#fca5a5}
+.metric{background:white;border-radius:14px;border:1px solid #ddd;padding:16px}
+.metric h3{margin:0;font-size:14px;color:#666}
+.metric .value{font-size:22px;margin-top:4px}
+.highlight{background:#fef3c7;border:2px solid #fbbf24}
+.big{font-size:36px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Pallet calculator</h1>
+
+<div class="card">
+<h2>Kies te berekenen product op aantal</h2>
+<select id="product"></select>
+</div>
+
+<div class="grid" style="grid-template-columns:320px 1fr">
+
+<div class="card">
+<h2>Invoer verpakking</h2>
+
+<label>Startuur order</label>
+<input type="time" id="startTime" value="00:00" />
+<label><input type="checkbox" id="prevDay"/> Startuur is dag voordien</label>
+
+<br><br>
+<label>Huidig uur</label>
+<input type="time" id="currentTime" />
+<label><input type="checkbox" id="liveClock" checked/> live klok</label>
+
+<br><br>
+<label>Gemaakte paletten</label>
+<input type="text" id="made" />
+
+<br><br>
+<label>Noodzakelijke paletten</label>
+<input type="text" id="needed" />
+
+<br><br>
+<label>Stilstand sinds start (min)</label>
+<input type="text" id="downtime" />
+
+<br><br>
+<button onclick="resetForm()">Reset gegevens</button>
+
+</div>
+
+<div>
+
+<div class="grid grid4">
+<div class="metric"><h3>Nog te maken</h3><div class="value" id="remaining">-</div></div>
+<div class="metric"><h3>Tempo</h3><div class="value" id="tempo">-</div></div>
+<div class="metric"><h3>Nog nodig</h3><div class="value" id="prodtime">-</div></div>
+<div class="metric"><h3>Klaar rond</h3><div class="value" id="finish">-</div></div>
+</div>
+
+<div class="metric highlight" style="margin-top:16px">
+<h3>Stop doseren bakkerij</h3>
+<div class="value big" id="stopDose">-</div>
+</div>
+
+</div>
+
+</div>
+</div>
+
+<script>
+const products=[
+{id:"l48",label:"L48 - Madeleine",lead:30},
+{id:"l45",label:"L45 - Zebra / Donut",lead:50},
+{id:"l46",label:"L46 - Frangipane / Mini frangipane",lead:60}
+];
+
+const productSelect=document.getElementById("product");
+products.forEach(p=>{
+const o=document.createElement("option");
+o.value=p.id;o.textContent=p.label;productSelect.appendChild(o);
+});
+
+function nowTime(){
+const d=new Date();
+return d.getHours().toString().padStart(2,"0")+":"+d.getMinutes().toString().padStart(2,"0");
+}
+
+function toMinutes(t){if(!t)return 0;let[h,m]=t.split(":").map(Number);return h*60+m}
+
+function formatClock(m){m=Math.round(m);m=(m%(24*60)+24*60)%(24*60);let h=Math.floor(m/60);let mi=m%60;return String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0")}
+
+function formatDuration(m){if(!m)return"-";m=Math.round(m);let h=Math.floor(m/60);let mi=m%60;if(h===0)return mi+" min";return h+" u "+String(mi).padStart(2,"0")+" min"}
+
+function num(v){return Number((v||"").replace(",","."))||0}
+
+function calculate(){
+let start=toMinutes(startTime.value);
+let current=toMinutes(currentTime.value);
+
+if(prevDay.checked||start>current)start-=1440;
+
+let raw=current-start;
+let downtime=num(downtimeInput.value);
+let effective=Math.max(raw-downtime,0);
+
+let made=num(madeInput.value);
+let needed=num(neededInput.value);
+
+let tempo=effective>0?(made/effective)*60:0;
+let minPer=effective>0&&made>0?effective/made:0;
+
+let remaining=Math.max(needed-made,0);
+let remainingMinutes=minPer>0?remaining*minPer:0;
+
+let finish=current+remainingMinutes;
+
+let product=products.find(p=>p.id===productSelect.value);
+let stop=finish-product.lead;
+
+remainingEl.textContent=remaining?remaining.toFixed(2):"-";
+tempoEl.textContent=tempo?tempo.toFixed(2)+"/u":"-";
+prodtimeEl.textContent=remainingMinutes?formatDuration(remainingMinutes):"-";
+finishEl.textContent=remainingMinutes?formatClock(finish):"-";
+stopEl.textContent=remainingMinutes?formatClock(stop):"-";
+}
+
+function resetForm(){
+startTime.value="00:00";
+madeInput.value="";
+neededInput.value="";
+downtimeInput.value="";
+productSelect.value="l48";
+}
+
+const startTime=document.getElementById("startTime");
+const currentTime=document.getElementById("currentTime");
+const prevDay=document.getElementById("prevDay");
+const liveClock=document.getElementById("liveClock");
+const madeInput=document.getElementById("made");
+const neededInput=document.getElementById("needed");
+const downtimeInput=document.getElementById("downtime");
+
+const remainingEl=document.getElementById("remaining");
+const tempoEl=document.getElementById("tempo");
+const prodtimeEl=document.getElementById("prodtime");
+const finishEl=document.getElementById("finish");
+const stopEl=document.getElementById("stopDose");
+
+currentTime.value=nowTime();
+
+setInterval(()=>{
+if(liveClock.checked){currentTime.value=nowTime();calculate();}
+},1000);
+
+[startTime,currentTime,prevDay,productSelect,madeInput,neededInput,downtimeInput].forEach(el=>{
+el.addEventListener("input",calculate);
+});
+
+calculate();
+</script>
+</body>
+</html>
